@@ -6,10 +6,13 @@ import {
   DELETED_ACCOUNT_MESSAGE,
   useApp,
 } from './context/AppContext';
+import { initialRecoveryUrlSnapshot } from './lib/supabase';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { GuestChatPage } from './pages/GuestChatPage';
 import { HotelAdminDashboard } from './pages/HotelAdminDashboard';
 import { LoginPage } from './pages/LoginPage';
 import { ReceptionDashboard } from './pages/ReceptionDashboard';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SetNewPasswordPage } from './pages/SetNewPasswordPage';
 import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
 import { SupervisorDashboard } from './pages/SupervisorDashboard';
@@ -23,7 +26,14 @@ function RoleRouteGuard({
   allowedRole: UserRole;
   children: React.ReactNode;
 }) {
-  const { currentUser, authChecking, departments, isLoadingLive, logout } = useApp();
+  const {
+    currentUser,
+    authChecking,
+    isPasswordRecoverySession,
+    departments,
+    isLoadingLive,
+    logout,
+  } = useApp();
   const isBs = allowedRole !== 'superadmin';
   const inactiveReason =
     currentUser?.account_status === 'deleted'
@@ -44,6 +54,14 @@ function RoleRouteGuard({
         {isBs ? 'Provjera sesije...' : 'Verifying session...'}
       </div>
     );
+  }
+
+  if (
+    isPasswordRecoverySession ||
+    initialRecoveryUrlSnapshot.hasImplicitRecoveryToken ||
+    initialRecoveryUrlSnapshot.type === 'recovery'
+  ) {
+    return <Navigate to="/reset-password" replace />;
   }
 
   if (!currentUser) {
@@ -204,6 +222,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/set-new-password" element={<SetNewPasswordPage />} />
           <Route path="/chat/:hotelId" element={<GuestChatPage />} />
           <Route path="/chat/:hotelId/" element={<GuestChatPage />} />

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { translateErrorToBs } from '../lib/i18nBs';
+import { initialRecoveryUrlSnapshot, isRecoveryCallbackUrl } from '../lib/supabase';
 import type { UserRole } from '../types/iprijava';
 
 const ROLE_ROUTE: Record<UserRole, string> = {
@@ -12,27 +14,68 @@ const ROLE_ROUTE: Record<UserRole, string> = {
   reception: '/reception',
 };
 
+interface LoginLocationState {
+  passwordResetSuccess?: boolean;
+}
+
 export function LoginPage() {
-  const { currentUser, authChecking, authError, clearAuthError, loginWithEmail } = useApp();
+  const {
+    currentUser,
+    authChecking,
+    authError,
+    isPasswordRecoverySession,
+    clearAuthError,
+    loginWithEmail,
+  } = useApp();
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = (location.state as LoginLocationState | null) ?? null;
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [passwordResetSuccess, setPasswordResetSuccess] = useState(
+    Boolean(locationState?.passwordResetSuccess)
+  );
 
   useEffect(() => {
-    if (!authChecking && currentUser && currentUser.account_status === 'active') {
+    if (locationState?.passwordResetSuccess) {
+      setPasswordResetSuccess(true);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, locationState?.passwordResetSuccess, navigate]);
+
+  const hasInitialRecoverySignal = Boolean(
+    initialRecoveryUrlSnapshot.hasImplicitRecoveryToken ||
+      initialRecoveryUrlSnapshot.type === 'recovery' ||
+      initialRecoveryUrlSnapshot.code ||
+      (initialRecoveryUrlSnapshot.errorDescription &&
+        isRecoveryCallbackUrl(initialRecoveryUrlSnapshot))
+  );
+
+  useEffect(() => {
+    if (isPasswordRecoverySession || hasInitialRecoverySignal) {
+      navigate('/reset-password', { replace: true });
+      return;
+    }
+    if (
+      !authChecking &&
+      currentUser &&
+      currentUser.account_status === 'active'
+    ) {
       navigate(
         currentUser.must_change_password ? '/set-new-password' : ROLE_ROUTE[currentUser.role],
         { replace: true }
       );
     }
-  }, [authChecking, currentUser, navigate]);
+  }, [authChecking, currentUser, hasInitialRecoverySignal, isPasswordRecoverySession, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPasswordResetSuccess(false);
     clearAuthError();
     setSubmitting(true);
     try {
@@ -73,6 +116,18 @@ export function LoginPage() {
             </p>
           </div>
 
+          {passwordResetSuccess && (
+            <div
+              role="status"
+              className="p-3 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-900 leading-relaxed flex items-start gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Vaša lozinka je uspješno promijenjena. Sada se možete prijaviti sa novom lozinkom.
+              </span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="login-email" className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -95,9 +150,17 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-xs font-medium text-slate-700 mb-1.5">
-                Lozinka
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
+                  Lozinka
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-teal-900 hover:text-teal-700"
+                >
+                  Zaboravili ste lozinku?
+                </Link>
+              </div>
               <input
                 id="login-password"
                 type="password"

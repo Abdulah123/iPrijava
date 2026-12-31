@@ -1,6 +1,74 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { EnvIntegrationConfig } from '../types/iprijava';
 
+export const PRODUCTION_APP_URL = 'https://iprijava.site';
+export const PASSWORD_RESET_REDIRECT_URL = `${PRODUCTION_APP_URL}/reset-password`;
+
+export function getPasswordResetRedirectUrl(): string {
+  if (typeof window !== 'undefined') {
+    const { hostname, origin } = window.location;
+    if (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname.endsWith('.run.app')
+    ) {
+      return `${origin}/reset-password`;
+    }
+  }
+  return PASSWORD_RESET_REDIRECT_URL;
+}
+
+export interface RecoveryUrlSnapshot {
+  pathname: string;
+  code: string | null;
+  tokenHash: string | null;
+  type: string | null;
+  hasImplicitRecoveryToken: boolean;
+  errorDescription: string | null;
+}
+
+export function readRecoveryUrlSnapshot(): RecoveryUrlSnapshot {
+  if (typeof window === 'undefined') {
+    return {
+      pathname: '',
+      code: null,
+      tokenHash: null,
+      type: null,
+      hasImplicitRecoveryToken: false,
+      errorDescription: null,
+    };
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const type = searchParams.get('type') || hashParams.get('type');
+  const accessToken = hashParams.get('access_token');
+  const errorDescription =
+    hashParams.get('error_description') ||
+    searchParams.get('error_description') ||
+    hashParams.get('error') ||
+    searchParams.get('error');
+
+  return {
+    pathname: window.location.pathname,
+    code: searchParams.get('code'),
+    tokenHash: searchParams.get('token_hash') || searchParams.get('token'),
+    type,
+    hasImplicitRecoveryToken: Boolean(accessToken && type === 'recovery'),
+    errorDescription,
+  };
+}
+
+export const initialRecoveryUrlSnapshot: RecoveryUrlSnapshot = readRecoveryUrlSnapshot();
+
+export function isRecoveryCallbackUrl(snapshot: RecoveryUrlSnapshot = initialRecoveryUrlSnapshot): boolean {
+  return Boolean(
+    snapshot.hasImplicitRecoveryToken ||
+      snapshot.code ||
+      (snapshot.tokenHash && snapshot.type === 'recovery') ||
+      snapshot.errorDescription
+  );
+}
+
 const CONFIG_STORAGE_KEY = 'iprijava_integration_config_v1';
 const DEFAULT_N8N_WEBHOOK_URL =
   'https://sequel-duchess-usage.ngrok-free.dev/webhook/iprijava-chat';

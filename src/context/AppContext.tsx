@@ -26,7 +26,9 @@ import {
 import {
   getEnvConfig,
   getSupabaseClient,
+  initialRecoveryUrlSnapshot,
   isN8nConfigured,
+  isRecoveryCallbackUrl,
   isSupabaseConfigured,
   resolveN8nChatHistoryUrl,
   saveEnvConfig,
@@ -104,7 +106,9 @@ interface AppContextValue extends AppState {
   currentUser: StaffUser | null;
   authChecking: boolean;
   authError: string | null;
+  isPasswordRecoverySession: boolean;
   clearAuthError: () => void;
+  clearPasswordRecoverySession: () => void;
   loginWithEmail: (
     email: string,
     password: string
@@ -609,6 +613,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [authChecking, setAuthChecking] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isPasswordRecoverySession, setIsPasswordRecoverySession] = useState<boolean>(() =>
+    Boolean(
+      initialRecoveryUrlSnapshot.hasImplicitRecoveryToken ||
+        initialRecoveryUrlSnapshot.type === 'recovery'
+    )
+  );
   const [isLoadingLive, setIsLoadingLive] = useState(false);
   const [isBackgroundSyncing, setIsBackgroundSyncing] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('connecting');
@@ -639,6 +649,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
+  }, []);
+
+  const clearPasswordRecoverySession = useCallback(() => {
+    setIsPasswordRecoverySession(false);
   }, []);
 
   const supabaseReady = isSupabaseConfigured(envConfig);
@@ -1387,6 +1401,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     let mounted = true;
+    const isResetPasswordRoute =
+      typeof window !== 'undefined' && window.location.pathname === '/reset-password';
+    const hasRecoveryUrlParams = isRecoveryCallbackUrl(initialRecoveryUrlSnapshot);
 
     const hydrateSession = async () => {
       try {
@@ -1432,7 +1449,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
             return;
           }
-          if (profile && (profile.role === 'supervisor' || profile.role === 'worker')) {
+          if (
+            profile &&
+            (profile.role === 'supervisor' || profile.role === 'worker') &&
+            !isResetPasswordRoute &&
+            !hasRecoveryUrlParams
+          ) {
             let hasActiveDept = false;
             if (profile.hotel_id !== null && profile.assigned_departments.length > 0) {
               const { data: activeDepts, error: deptErr } = await client
@@ -1477,8 +1499,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     void hydrateSession();
 
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
+    const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecoverySession(Boolean(session?.user));
+        return;
+      }
+      if (event === 'SIGNED_IN') {
+        const onResetRoute =
+          typeof window !== 'undefined' && window.location.pathname === '/reset-password';
+        if (!onResetRoute && !initialRecoveryUrlSnapshot.hasImplicitRecoveryToken && initialRecoveryUrlSnapshot.type !== 'recovery') {
+          setIsPasswordRecoverySession(false);
+        }
+        return;
+      }
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setIsPasswordRecoverySession(false);
         pendingTempPasswordRef.current = null;
         setCurrentUser(null);
       }
@@ -1490,14 +1526,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [envConfig.supabaseUrl, envConfig.supabaseAnonKey]);
 
-  // Load Supabase data only once auth state is resolved and password change is not pending
+  // Load Supabase data only once auth state is resolved and password change/recovery is not pending
   useEffect(() => {
-    if (!supabaseReady || authChecking) return;
+    const isResetPasswordRoute =
+      typeof window !== 'undefined' && window.location.pathname === '/reset-password';
+    if (!supabaseReady || authChecking || isPasswordRecoverySession || isResetPasswordRoute) return;
     if (!currentUser?.id || currentUser.must_change_password) return;
     void loadLiveSupabaseData(currentUser);
   }, [
     supabaseReady,
     authChecking,
+    isPasswordRecoverySession,
     currentUser?.id,
     currentUser?.must_change_password,
     envConfig.supabaseUrl,
@@ -1507,7 +1546,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Subscribe to scoped Realtime updates + lightweight visible-tab polling fallback
   useEffect(() => {
-    if (!supabaseReady || authChecking || !currentUser?.id || currentUser.must_change_password) return;
+    const isResetPasswordRoute =
+      typeof window !== 'undefined' && window.location.pathname === '/reset-password';
+    if (
+      !supabaseReady ||
+      authChecking ||
+      isPasswordRecoverySession ||
+      isResetPasswordRoute ||
+      !currentUser?.id ||
+      currentUser.must_change_password
+    ) {
+      return;
+    }
     const client = getSupabaseClient();
     if (!client) return;
 
@@ -2078,6 +2128,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         pendingTempPasswordRef.current = profile.must_change_password ? password : null;
+        setIsPasswordRecoverySession(false);
         currentUserRef.current = profile;
         setCurrentUser(profile);
         setAuthError(null);
@@ -2175,6 +2226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const client = getSupabaseClient();
     await client?.auth.signOut().catch(() => {});
     pendingTempPasswordRef.current = null;
+    setIsPasswordRecoverySession(false);
     currentUserRef.current = null;
     setCurrentUser(null);
     setState(emptyState);
@@ -6071,7 +6123,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         authChecking,
         authError,
+        isPasswordRecoverySession,
         clearAuthError,
+        clearPasswordRecoverySession,
         loginWithEmail,
         completeFirstSignInPasswordChange,
         logout,

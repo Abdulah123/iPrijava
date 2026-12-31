@@ -600,6 +600,39 @@ export function translateErrorToBs(message: string | null | undefined): string {
   if (lower.includes('supabaseurl is required') || lower.includes('missing supabaseurl')) {
     return 'Supabase URL nije konfigurisan za brisanje naloga. Provjerite konfiguraciju okruženja.';
   }
+  if (
+    lower.includes('email link is invalid or has expired') ||
+    lower.includes('otp_expired') ||
+    lower.includes('token has expired') ||
+    lower.includes('flow_state_expired')
+  ) {
+    return 'Link za resetovanje lozinke nije važeći ili je istekao. Zatražite novi link.';
+  }
+  if (
+    lower.includes('auth session missing') ||
+    lower.includes('session_not_found')
+  ) {
+    return 'Sesija za oporavak lozinke nedostaje ili je istekla. Zatražite novi link.';
+  }
+  if (
+    lower.includes('invalid flow state') ||
+    lower.includes('both auth code and code verifier') ||
+    lower.includes('code verifier should be non-empty')
+  ) {
+    return 'Link za resetovanje lozinke nije moguće potvrditi u ovom pregledniku ili je istekao. Otvorite link u istom pregledniku u kojem ste ga zatražili ili zatražite novi link.';
+  }
+  if (lower.includes('for security purposes, you can only request this after')) {
+    return 'Iz sigurnosnih razloga možete zatražiti novi link tek nakon nekoliko trenutaka.';
+  }
+  if (
+    lower.includes('unable to validate email address') ||
+    lower.includes('invalid email')
+  ) {
+    return 'Unesite ispravnu adresu e-pošte.';
+  }
+  if (lower.includes('error sending recovery email')) {
+    return 'Slanje e-pošte za resetovanje lozinke nije uspjelo na serveru. Provjerite SMTP postavke i šablon e-pošte u Supabase autentifikaciji ili pokušajte ponovo kasnije.';
+  }
 
   return message;
 }

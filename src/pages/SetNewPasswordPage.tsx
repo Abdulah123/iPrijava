@@ -25,6 +25,7 @@ export function SetNewPasswordPage() {
   const {
     currentUser,
     authChecking,
+    isPasswordRecoverySession,
     completeFirstSignInPasswordChange,
     logout,
   } = useApp();
@@ -55,6 +56,10 @@ export function SetNewPasswordPage() {
         Provjera sesije...
       </div>
     );
+  }
+
+  if (isPasswordRecoverySession) {
+    return <Navigate to="/reset-password" replace />;
   }
 
   if (!currentUser) {

@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatDateBs, translateErrorToBs } from '../lib/i18nBs';
+import { PRODUCTION_APP_URL } from '../lib/supabase';
 import type { Hotel, Room } from '../types/iprijava';
 
 interface RoomsManagementViewProps {
@@ -44,7 +45,7 @@ interface RoomsManagementViewProps {
 }
 
 export function buildGuestChatUrl(hotelId: number, roomNumber: string): string {
-  return `https://iprijava.ba/chat/${hotelId}/?room=${encodeURIComponent(roomNumber.trim())}`;
+  return `${PRODUCTION_APP_URL}/chat/${hotelId}/?room=${encodeURIComponent(roomNumber.trim())}`;
 }
 
 export function RoomsManagementView({
