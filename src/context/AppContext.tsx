@@ -24,6 +24,7 @@ import {
   validateOptionalPhoneNumber,
 } from '../lib/staffSearch';
 import {
+  clearInitialRecoveryUrlSnapshot,
   getEnvConfig,
   getSupabaseClient,
   initialRecoveryUrlSnapshot,
@@ -652,6 +653,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearPasswordRecoverySession = useCallback(() => {
+    clearInitialRecoveryUrlSnapshot();
     setIsPasswordRecoverySession(false);
   }, []);
 
@@ -2128,6 +2130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         pendingTempPasswordRef.current = profile.must_change_password ? password : null;
+        clearInitialRecoveryUrlSnapshot();
         setIsPasswordRecoverySession(false);
         currentUserRef.current = profile;
         setCurrentUser(profile);
@@ -2226,6 +2229,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const client = getSupabaseClient();
     await client?.auth.signOut().catch(() => {});
     pendingTempPasswordRef.current = null;
+    clearInitialRecoveryUrlSnapshot();
     setIsPasswordRecoverySession(false);
     currentUserRef.current = null;
     setCurrentUser(null);

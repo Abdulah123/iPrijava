@@ -48,15 +48,21 @@ export function LoginPage() {
   }, [location.pathname, locationState?.passwordResetSuccess, navigate]);
 
   const hasInitialRecoverySignal = Boolean(
-    initialRecoveryUrlSnapshot.hasImplicitRecoveryToken ||
-      initialRecoveryUrlSnapshot.type === 'recovery' ||
-      initialRecoveryUrlSnapshot.code ||
-      (initialRecoveryUrlSnapshot.errorDescription &&
-        isRecoveryCallbackUrl(initialRecoveryUrlSnapshot))
+    !passwordResetSuccess &&
+      !locationState?.passwordResetSuccess &&
+      (initialRecoveryUrlSnapshot.hasImplicitRecoveryToken ||
+        initialRecoveryUrlSnapshot.type === 'recovery' ||
+        initialRecoveryUrlSnapshot.code ||
+        (initialRecoveryUrlSnapshot.errorDescription &&
+          isRecoveryCallbackUrl(initialRecoveryUrlSnapshot)))
   );
 
   useEffect(() => {
-    if (isPasswordRecoverySession || hasInitialRecoverySignal) {
+    if (
+      (isPasswordRecoverySession || hasInitialRecoverySignal) &&
+      !passwordResetSuccess &&
+      !locationState?.passwordResetSuccess
+    ) {
       navigate('/reset-password', { replace: true });
       return;
     }

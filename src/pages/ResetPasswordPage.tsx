@@ -8,6 +8,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { translateErrorToBs } from '../lib/i18nBs';
 import {
+  clearInitialRecoveryUrlSnapshot,
   getSupabaseClient,
   initialRecoveryUrlSnapshot,
   isRecoveryCallbackUrl,
@@ -31,11 +32,14 @@ export function ResetPasswordPage() {
   const [completed, setCompleted] = useState(false);
 
   const submittingRef = useRef(false);
+  const completedRef = useRef(false);
   const recoveryEventSeenRef = useRef(isPasswordRecoverySession);
+  const isPasswordRecoverySessionRef = useRef(isPasswordRecoverySession);
   const verifiedTokenHashRef = useRef<string | null>(null);
   const redirectTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    isPasswordRecoverySessionRef.current = isPasswordRecoverySession;
     if (isPasswordRecoverySession) {
       recoveryEventSeenRef.current = true;
     }
@@ -60,7 +64,7 @@ export function ResetPasswordPage() {
     let active = true;
 
     const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
+      if (!active || completedRef.current) return;
       if (event === 'PASSWORD_RECOVERY' && session?.user) {
         recoveryEventSeenRef.current = true;
         setHasRecoverySession(true);
@@ -161,7 +165,7 @@ export function ResetPasswordPage() {
 
         const hasAuthenticRecoveryContext = Boolean(
           recoveryEventSeenRef.current ||
-            isPasswordRecoverySession ||
+            isPasswordRecoverySessionRef.current ||
             urlSnapshot.hasImplicitRecoveryToken ||
             (urlSnapshot.tokenHash &&
               urlSnapshot.type === 'recovery' &&
@@ -178,7 +182,7 @@ export function ResetPasswordPage() {
         setError(null);
         setHasRecoverySession(true);
       } catch (err) {
-        if (active) {
+        if (active && !completedRef.current) {
           setError(
             err instanceof Error
               ? translateErrorToBs(err.message)
@@ -199,11 +203,13 @@ export function ResetPasswordPage() {
       active = false;
       authListener.subscription.unsubscribe();
     };
-  }, [isPasswordRecoverySession]);
+  }, []);
 
   const handleReturnToLogin = async () => {
     const client = getSupabaseClient();
-    if (isPasswordRecoverySession || recoveryEventSeenRef.current) {
+    clearInitialRecoveryUrlSnapshot();
+    if (isPasswordRecoverySessionRef.current || recoveryEventSeenRef.current) {
+      recoveryEventSeenRef.current = false;
       clearPasswordRecoverySession();
       await client?.auth.signOut().catch(() => {});
     }
@@ -261,13 +267,15 @@ export function ResetPasswordPage() {
           .eq('id', updatedAuth.user.id);
       }
 
+      completedRef.current = true;
       setNewPassword('');
       setConfirmPassword('');
       setSubmitAttempted(false);
       recoveryEventSeenRef.current = false;
+      clearInitialRecoveryUrlSnapshot();
       clearPasswordRecoverySession();
-      await client.auth.signOut().catch(() => {});
       setCompleted(true);
+      await client.auth.signOut().catch(() => {});
 
       redirectTimerRef.current = window.setTimeout(() => {
         navigate('/login', {

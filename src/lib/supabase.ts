@@ -69,6 +69,14 @@ export function isRecoveryCallbackUrl(snapshot: RecoveryUrlSnapshot = initialRec
   );
 }
 
+export function clearInitialRecoveryUrlSnapshot(): void {
+  initialRecoveryUrlSnapshot.code = null;
+  initialRecoveryUrlSnapshot.tokenHash = null;
+  initialRecoveryUrlSnapshot.type = null;
+  initialRecoveryUrlSnapshot.hasImplicitRecoveryToken = false;
+  initialRecoveryUrlSnapshot.errorDescription = null;
+}
+
 const CONFIG_STORAGE_KEY = 'iprijava_integration_config_v1';
 const DEFAULT_N8N_WEBHOOK_URL =
   'https://sequel-duchess-usage.ngrok-free.dev/webhook/iprijava-chat';

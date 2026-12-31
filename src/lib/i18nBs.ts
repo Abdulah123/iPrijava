@@ -523,7 +523,7 @@ export function translateErrorToBs(message: string | null | undefined): string {
     lower.includes('different from your temporary password') ||
     lower.includes('same_password')
   ) {
-    return 'Nova lozinka mora biti drugačija od privremene lozinke.';
+    return 'Nova lozinka mora biti drugačija od stare lozinke.';
   }
   if (lower.includes('must_change_password')) {
     return 'Ažuriranje statusa obavezne promjene lozinke u bazi nije uspjelo.';
