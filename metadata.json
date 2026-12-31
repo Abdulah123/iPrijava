@@ -1,0 +1,6 @@
+{
+  "name": "iPrijava",
+  "description": "Multilingual hotel guest AI concierge and role-based operations platform for hospitality teams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

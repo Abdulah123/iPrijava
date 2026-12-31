@@ -1,0 +1,10 @@
+project_id = "zcpgoljxmdjnvunppnci"
+
+[functions.create-user]
+verify_jwt = false
+
+[functions.edit-user]
+verify_jwt = false
+
+[functions.delete-user]
+verify_jwt = false
